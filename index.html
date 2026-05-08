@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Practicar Equacions de 2n Grau</title>
+    <!-- Inclou Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Configuració de la font a Inter per defecte de Tailwind */
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Estil per al botó de solucions per indicar un estat */
+        #toggleSolutionsButton.visible {
+            background-color: #ef4444; /* Vermell de Tailwind 600 */
+            border-color: #dc2626; /* Vermell de Tailwind 700 */
+        }
+        #toggleSolutionsButton.visible:hover {
+            background-color: #f87171; /* Vermell més clar */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-6 sm:p-10 rounded-xl shadow-2xl w-full max-w-lg">
+
+        <h1 class="text-3xl font-extrabold text-blue-800 mb-6 text-center">
+            Pràctica d'Equacions de 2n Grau
+        </h1>
+
+        <!-- Selector de Dificultat -->
+        <div class="mb-6">
+            <label for="difficulty" class="block text-sm font-medium text-gray-700 mb-2">Selecciona la dificultat:</label>
+            <select id="difficulty" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                <option value="easy">Fàcil (Arrels entre -3 i 3)</option>
+                <option value="medium" selected>Mitjà (Arrels entre -5 i 5)</option>
+                <option value="hard">Difícil (Arrels entre -10 i 10)</option>
+            </select>
+        </div>
+
+        <!-- Secció de l'Equació -->
+        <div id="equation-container" class="bg-blue-50 p-6 rounded-lg text-center mb-6 border-2 border-blue-200">
+            <p id="equationDisplay" class="text-3xl font-mono font-bold text-blue-900">
+                Apreta "Nova Equació" per començar.
+            </p>
+        </div>
+        
+        <!-- Secció d'Introducció de Solucions -->
+        <div class="bg-gray-50 p-6 rounded-lg mb-6 border border-gray-200">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Introdueix les teves solucions:</h2>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="inputX1" class="block text-sm font-medium text-gray-600 mb-1">x₁:</label>
+                    <input type="number" id="inputX1" placeholder="Solució 1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                </div>
+                <div>
+                    <label for="inputX2" class="block text-sm font-medium text-gray-600 mb-1">x₂:</label>
+                    <input type="number" id="inputX2" placeholder="Solució 2" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150">
+                </div>
+            </div>
+            
+            <button id="verifyButton"
+                    class="mt-4 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 shadow-md transform hover:scale-[1.01] active:scale-[0.99] disabled:bg-gray-400">
+                Verificar Solucions
+            </button>
+            
+            <!-- Missatge de Feedback -->
+            <div id="feedbackMessage" class="mt-4 p-3 rounded-lg text-center hidden font-medium" role="alert">
+                <!-- Missatge de verificació (Èxit/Error) -->
+            </div>
+        </div>
+
+        <!-- Botons d'Acció -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <button id="newEquationButton"
+                    class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 shadow-md transform hover:scale-[1.02] active:scale-[0.98]">
+                Nova Equació
+            </button>
+            <button id="toggleSolutionsButton"
+                    class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 shadow-md transform hover:scale-[1.02] active:scale-[0.98]">
+                Mostrar Solucions
+            </button>
+        </div>
+
+        <!-- Secció de Solucions (Oculta per defecte) -->
+        <div id="solutionsBox" class="p-4 bg-yellow-100 border-l-4 border-yellow-500 rounded-lg hidden">
+            <h2 class="text-xl font-semibold text-yellow-700 mb-2">Solucions Correctes:</h2>
+            <p id="solutionX1" class="text-lg font-mono text-yellow-800"></p>
+            <p id="solutionX2" class="text-lg font-mono text-yellow-800"></p>
+        </div>
+
+    </div>
+
+    <script>
+        // Variables globals per emmagatzemar els coeficients i les solucions
+        let currentA = 0;
+        let currentB = 0;
+        let currentC = 0;
+        let solution1 = null;
+        let solution2 = null;
+
+        // Elements del DOM
+        const equationDisplay = document.getElementById('equationDisplay');
+        const newEquationButton = document.getElementById('newEquationButton');
+        const toggleSolutionsButton = document.getElementById('toggleSolutionsButton');
+        const solutionsBox = document.getElementById('solutionsBox');
+        const solutionX1 = document.getElementById('solutionX1');
+        const solutionX2 = document.getElementById('solutionX2');
+        
+        // Nous elements per a la verificació i dificultat
+        const difficultySelect = document.getElementById('difficulty');
+        const inputX1 = document.getElementById('inputX1');
+        const inputX2 = document.getElementById('inputX2');
+        const verifyButton = document.getElementById('verifyButton');
+        const feedbackMessage = document.getElementById('feedbackMessage');
+
+        /**
+         * Funció auxiliar per obtenir un nombre enter aleatori dins d'un rang.
+         * @param {number} min - Valor mínim (inclòs).
+         * @param {number} max - Valor màxim (inclòs).
+         * @returns {number} Nombre enter aleatori.
+         */
+        const getRandomInt = (min, max) => {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        };
+
+        /**
+         * Funció per generar una nova equació de segon grau amb solucions reals i netes.
+         */
+        const generateEquation = () => {
+            // Netejar inputs i feedback
+            inputX1.value = '';
+            inputX2.value = '';
+            feedbackMessage.classList.add('hidden');
+            feedbackMessage.classList.remove('bg-green-100', 'bg-red-100', 'text-green-800', 'text-red-800', 'border', 'border-green-400', 'border-red-400');
+            verifyButton.disabled = false;
+            
+            // Determinar el rang d'arrels segons la dificultat
+            const difficulty = difficultySelect.value;
+            let minRoot, maxRoot;
+
+            if (difficulty === 'easy') {
+                minRoot = -3;
+                maxRoot = 3;
+            } else if (difficulty === 'hard') {
+                minRoot = -10;
+                maxRoot = 10;
+            } else { // 'medium'
+                minRoot = -5;
+                maxRoot = 5;
+            }
+
+            // 1. Escull dues arrels senceres (solucions)
+            let r1 = getRandomInt(minRoot, maxRoot);
+            let r2 = getRandomInt(minRoot, maxRoot);
+
+            // Per fer-les més interessants, assegurem que no siguin ambdues 0 i que el terme c no sigui 0 si no cal
+            while (r1 === 0 && r2 === 0) {
+                 r1 = getRandomInt(minRoot, maxRoot);
+                 r2 = getRandomInt(minRoot, maxRoot);
+            }
+            
+            // 2. Escull un coeficient principal 'a' (multiplicador). 
+            // Rang més alt per a dificultat 'hard'.
+            let k = getRandomInt(1, difficulty === 'hard' ? 5 : 3);
+
+
+            // 3. Calcula els coeficients a, b, c
+            // a = k
+            // b = -k * (r1 + r2)
+            // c = k * (r1 * r2)
+            currentA = k;
+            currentB = -k * (r1 + r2);
+            currentC = k * (r1 * r2);
+
+            // Emmagatzema i ordena les solucions reals
+            solution1 = r1;
+            solution2 = r2;
+            
+            // Sempre ordenem les solucions internes per facilitar la verificació de l'usuari
+            if (solution1 > solution2) {
+                [solution1, solution2] = [solution2, solution1];
+            }
+
+
+            displayEquation();
+            hideSolutions(); // Amaga les solucions cada cop que es genera una nova equació
+        };
+
+        /**
+         * Funció per formatar i mostrar l'equació ax² + bx + c = 0.
+         */
+        const displayEquation = () => {
+            let equation = '';
+
+            // Funció auxiliar per formatar un terme amb el seu signe
+            const formatTerm = (coeff, variable, power, isFirst) => {
+                if (coeff === 0) return '';
+
+                let sign = (coeff > 0) ? (isFirst ? '' : ' + ') : ' - ';
+                let absCoeff = Math.abs(coeff);
+                let coeffStr = (absCoeff === 1 && power > 0) ? '' : absCoeff;
+                let varStr = variable;
+                let powerStr = power > 1 ? `<sup>${power}</sup>` : '';
+
+                if (isFirst) {
+                    sign = coeff < 0 ? '-' : '';
+                    coeffStr = (absCoeff === 1 && power > 0) ? (absCoeff === 1 ? '' : absCoeff) : absCoeff;
+                } else if (power === 0) { // Terme c
+                    coeffStr = absCoeff;
+                    varStr = '';
+                    powerStr = '';
+                } else if (power === 1) { // Terme bx
+                    powerStr = '';
+                }
+
+                return `${sign}${coeffStr}${varStr}${powerStr}`;
+            };
+
+            // Terme 'a' (ax²)
+            equation += formatTerm(currentA, 'x', 2, true);
+
+            // Terme 'b' (bx)
+            equation += formatTerm(currentB, 'x', 1, false);
+
+            // Terme 'c' (c)
+            equation += formatTerm(currentC, '', 0, false);
+
+            // Final de l'equació
+            equation += ' = 0';
+
+            // Substituïm el primer signe si és '+' (només passa quan el primer terme és positiu)
+            if (equation.startsWith(' + ')) {
+                equation = equation.substring(3);
+            }
+            
+            // Si el primer terme és '+', el traiem (e.g. "+x" es queda "x")
+            if (equation.startsWith('+')) {
+                equation = equation.substring(1).trim();
+            }
+            
+            // Tractar el cas on b i c són zero (equació tipus ax² = 0, encara que evitat en la generació)
+            if (equation.trim() === '= 0') {
+                equation = 'Error en l\'equació. Generant de nou...';
+                generateEquation();
+                return;
+            }
+
+
+            equationDisplay.innerHTML = equation.trim();
+        };
+        
+        /**
+         * Mostra un missatge de feedback (èxit o error).
+         * @param {string} message - Missatge a mostrar.
+         * @param {string} type - 'success' o 'error'.
+         */
+        const displayFeedback = (message, type) => {
+            feedbackMessage.textContent = message;
+            feedbackMessage.classList.remove('hidden');
+            // Neteja classes de color anteriors
+            feedbackMessage.classList.remove('bg-green-100', 'bg-red-100', 'text-green-800', 'text-red-800', 'border', 'border-green-400', 'border-red-400');
+
+            if (type === 'success') {
+                feedbackMessage.classList.add('bg-green-100', 'text-green-800', 'border', 'border-green-400');
+            } else if (type === 'error') {
+                feedbackMessage.classList.add('bg-red-100', 'text-red-800', 'border', 'border-red-400');
+            }
+        };
+
+        /**
+         * Verifica les solucions introduïdes per l'usuari.
+         */
+        const checkSolutions = () => {
+            // Netejar missatges anteriors (per si hi havia un error abans)
+            feedbackMessage.classList.add('hidden');
+            
+            // Capturar i validar les entrades
+            const userX1Str = inputX1.value.trim();
+            const userX2Str = inputX2.value.trim();
+
+            if (userX1Str === '' || userX2Str === '') {
+                displayFeedback('Introdueix ambdues solucions abans de verificar.', 'error');
+                return;
+            }
+
+            // Utilitzem parseFloat ja que les entrades són de tipus number
+            const userX1 = parseFloat(userX1Str);
+            const userX2 = parseFloat(userX2Str);
+
+            if (isNaN(userX1) || isNaN(userX2)) {
+                displayFeedback('Assegura\'t que les entrades són nombres vàlids.', 'error');
+                return;
+            }
+            
+            // Arrels correctes ja estan ordenades (solution1 <= solution2)
+            const correctSolutions = [solution1, solution2];
+            
+            // Arrels de l'usuari ordenades per comparar el conjunt independentment de l'ordre d'entrada
+            const userSolutions = [userX1, userX2].sort((a, b) => a - b);
+            
+            // Comprovar si les solucions de l'usuari (ordenades) coincideixen amb les reals (ordenades)
+            // Utilitzem una petita tolerància (epsilon) per si hi hagués algun error de coma flotant.
+            const tolerance = 1e-9; 
+            const isCorrect = (Math.abs(userSolutions[0] - correctSolutions[0]) < tolerance) &&
+                              (Math.abs(userSolutions[1] - correctSolutions[1]) < tolerance);
+
+            if (isCorrect) {
+                displayFeedback('Molt bé! Les solucions són correctes!', 'success');
+                verifyButton.disabled = true; // Desactivar el botó fins a la pròxima equació
+            } else {
+                displayFeedback('Incorrecte. Revisa els càlculs i torna a provar.', 'error');
+            }
+        };
+
+        /**
+         * Mostra les solucions i actualitza el botó.
+         */
+        const showSolutions = () => {
+            solutionsBox.classList.remove('hidden');
+            solutionX1.textContent = `x₁ = ${solution1}`;
+            solutionX2.textContent = `x₂ = ${solution2}`;
+            toggleSolutionsButton.textContent = 'Amagar Solucions';
+            toggleSolutionsButton.classList.add('visible');
+        };
+
+        /**
+         * Amaga les solucions i actualitza el botó.
+         */
+        const hideSolutions = () => {
+            solutionsBox.classList.add('hidden');
+            toggleSolutionsButton.textContent = 'Mostrar Solucions';
+            toggleSolutionsButton.classList.remove('visible');
+        };
+
+        /**
+         * Commuta la visibilitat de les solucions.
+         */
+        const toggleSolutions = () => {
+            if (solutionsBox.classList.contains('hidden')) {
+                showSolutions();
+            } else {
+                hideSolutions();
+            }
+        };
+
+        // Assignació dels Event Listeners
+        newEquationButton.addEventListener('click', generateEquation);
+        toggleSolutionsButton.addEventListener('click', toggleSolutions);
+        verifyButton.addEventListener('click', checkSolutions);
+        // Quan canviem la dificultat, generem una nova equació
+        difficultySelect.addEventListener('change', generateEquation); 
+
+        // Genera la primera equació en carregar
+        document.addEventListener('DOMContentLoaded', generateEquation);
+    </script>
+
+</body>
+</html>
